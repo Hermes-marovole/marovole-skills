@@ -452,6 +452,14 @@ for entry in entries:
 5. Verify against at least one official source when possible
 6. Report uncertainty explicitly when only inferring model-specific naming
 
+### Per-turn Query Budget
+
+单轮内的原生 `web_search` 有硬配额（超限整轮被拒，返回 `loop_web_search_cap`）。按预算管它，而不是当成无限翻页：
+
+- 3–5 条稀有 token 组合拿到一手源后，立刻转 `web_extract` 读全文并落盘；后续数字从已落盘的原文里取，不为每个新疑点各发一条查询。
+- 「A 查不到 → 换措辞再查 → 再查 B 类主体 → 再查 C 类主体」这种滚雪球是配额杀手。同一疑点连查三次无果，说明该换取证形态（官方栏目页、图片 OCR、商标/备案库、直接抓详情页），不是换说法。
+- 配额耗尽不等于任务失败：用已核实材料交出结论与「待核实 / 缺哪类来源」缺口清单，不要把「查不动了」当成交付。
+
 ### Common Mistakes to Avoid
 - Retrying the same `ddgs` call after TLS failure
 - Treating search-provider failure as "information unavailable"

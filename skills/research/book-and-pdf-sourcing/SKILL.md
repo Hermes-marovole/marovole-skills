@@ -1,7 +1,7 @@
 ---
 name: book-and-pdf-sourcing
 description: "Find books; verify files; deliver PDF, EPUB or 中文版."
-version: 1.6.0
+version: 1.8.1
 author: Hermes Agent
 license: MIT
 metadata:
@@ -43,12 +43,18 @@ Deliver **latest original-language edition** + **latest available Chinese transl
 
 **Check the publication date first, before any searching.** Shadow-library corpora are user-uploaded and lag the market by months to years: a title published this year — new trade nonfiction, an indie or university press book, a fresh edition — is usually not there at all, and three empty searches tell you nothing about whether the book exists. One look at the publisher/bookseller listing gives the release date and, for a digital-first release, the ASIN/ISBN/ISBN-13 you need for the answer anyway. When the date is recent, say so up front — but recent is not the same as absent. Retail EPUBs of trade titles reach libgen/Anna's within months, so check whether the row exists (and its upload date) before routing to the purchase answer. A row that exists is still not a file: libgen's CDN routinely `500`s on indexed records ("File not found in DB") while the same-MD5 copy on Anna's serves fine, so a dead libgen download goes to step 6, never to "not available".
 
+**Prove absence in two requests before opening a browser.** `curl` the ISBN at `libgen.bz/index.php?req=<isbn>` and, in the same batch, `curl "https://archive.org/advancedsearch.php?q=<isbn>&fl[]=identifier&fl[]=title&fl[]=year&output=json"` — `numFound: 0` on IA is definitive, and an empty libgen table is the fast negative the browser would take a dozen turns to reach. Commands and the search-term fallbacks: `references/full-text-book-sources.md`.
+
+**Run a positive control before calling a zero a negative.** Push a title you know the corpus holds — an earlier book by the same author is the usual choice — through the identical query shape. Rows coming back prove the parser, the domain and the proxy are all working, so the empty table on the new title is real evidence. If the control returns nothing too, you are reading a dead mirror or a wrong domain and know nothing about the book yet.
+
 1. `site:archive.org <english title> <edition>` — item pages expose direct file downloads.
 2. `site:github.com "<chinese title>"` and university course-resource mirrors ("课程攻略", "icicles" style) — these carry the textbooks *plus* official slides, appendices and solution manuals.
 3. Community translation projects for appendices the print edition cut (GitBook/GitHub).
 4. `filetype:pdf` on the bare title.
-5. `libgen.bz` for Chinese scans — 读秀 (duxiu) dumps of mainland textbooks that archive.org never holds. Four requests, no countdown, no account: `index.php?req=` → `edition.php?id=` → `ads.php?md5=` → `get.php?md5=&key=`. It indexes the same files as Anna's Archive (identical MD5), so take whichever serves. Chain, headers and per-step commands: the Library Genesis section of `references/full-text-book-sources.md`.
+5. `libgen.li` for Chinese scans — 读秀 (duxiu) dumps of mainland textbooks that archive.org never holds. Four requests, no countdown, no account: `index.php?req=` → `edition.php?id=` → `ads.php?md5=` → `get.php?md5=&key=`. `libgen.bz` is dead (parked nginx page, 2026-11) and `.is/.rs/.la/.vg` no longer resolve; `.li` is the live family mirror — search confirmed live via positive control, ads/get download hop untested there, so a CDN 500 goes to Anna's. It indexes the same files as Anna's Archive (identical MD5), so take whichever serves. Chain, headers and per-step commands: the Library Genesis section of `references/full-text-book-sources.md`.
 6. Anna's Archive `/md5/<hash>` for the same 读秀 corpus when libgen is down or a title only appears there. Mirror tiers and the file-identity check: see the Anna's Archive section of the reference below.
+7. CN pan-share engines, Telegram channels and the 公众号 auto-reply handoff — the branch for brand-new CN trade titles (<~6 months) the corpora don't carry. Probe order, site grammars and live/dead statuses: the "CN 网盘搜索引擎 directory" in the reference. 参考咨询联盟 lives at `ucdrs.cn` (free registration; old `.com` parked, `.net` a stub; its 读秀 corpus rarely has books <1 year). When a title provably circulates grey but only via 公众号 auto-reply, hand the 公众号 name + reply keyword to the user for a 30-second WeChat fetch instead of hunting mirrors.
+
 
 Source-specific URL shapes and what each one actually contains: `references/full-text-book-sources.md`.
 
@@ -108,6 +114,7 @@ An EPUB whose pages are `<img>` tags and whose images are `index-N_1.jpg` inside
 - Hand over with `MEDIA:/absolute/path` so it renders as a card in the desktop app, one line per file, each with its page count and which edition it is.
 - Attach the supplementary material the same way when it exists: solution manual, appendices, official slides — and say explicitly when the print edition *omits* something the community has translated.
 - Close with the purchase options, and treat that as a real deliverable rather than an apology. Four lines, verified from listings you actually opened: **Kindle/Kobo** (ASIN or ISBN-13, and whether the EPUB carries Adobe DRM), **official free chapters** — academic and indie authors routinely publish 2–4 whole chapters free on their own site, which is often the only legitimate full text that exists and satisfies a "let me read it" ask, **publisher print page**, and **library**. Then ask which account to buy on instead of guessing. If the user wants an un-DRMed copy of a book they bought, Calibre + the DeDRM plugin converts an Adobe-DRM EPUB.
+- **For a mainland Chinese trade title the purchase answer is the CN ebook stores, not Kindle/Kobo.** 微信读书 (the default for this user — most 中信 titles are 会员卡可读), 当当云阅读, QQ阅读, 得到, plus the paper ISBN. Each is searchable by the exact title string and the listing hands you 字数/页数/推荐值/目录 in one page, so quote those instead of describing the book from the blurb. Store URL shapes and what each page yields: the CN-retail section of `references/full-text-book-sources.md`.
 - **Name what you checked and that it came up empty, one clause each.** "Anna's/LibGen don't have it yet (published this year); the aggregator page exists but its file host is captcha-gated" is worth more than a bare "couldn't find it" — it tells the user the negative was established, not assumed.
 
 ### 6. When the user wants a Chinese version that does not exist: translate the original
@@ -143,7 +150,8 @@ Shape of the job, in order:
 - **A machine translation is not an edition.** Say so: name the source edition it was translated from, and that terminology follows a glossary, not a human translator's choices.
 - **A multi-volume reference is cited by series title, never by edition number.** "第 6 版" is not a title — the published name is 《… 标准版》 split into 第一册/第二册/… by content type, so search the series title and match on 分册 + 年份; the edition number alone returns 前版 and sibling volumes interleaved. Read the 版次表 page of any volume already in hand — it lists the other volumes and their years, which beats searching for each one. Do not assume the split runs to the count the blurb promised: a 分册 that was announced and later dropped leaves every listing still describing it as imminent.
 - **Equal page count and equal file size do not prove two PDFs are the same file.** MD5 changes on any re-save, and rendered pages shift when front matter is offset. Hash a low-dpi pixmap of ≥4 pages spread across the book before calling a copy redundant — page 1 is shared cover boilerplate and matches across genuinely different scans.
-- **A shadow-library mirror behind DDoS-Guard is a browser choice, not a dead end.** Every official Anna's domain (`.gl/.pk/.gd`) fronts the same shield, and its text/checkbox CAPTCHA issues a fresh Request ID after each pass, so plain CDP automation loops forever on a page that looks broken. `ego-browser` clears it on the first navigation; then drive the countdown page and pull the partner URL out of `document.body.innerText` when the accessibility snapshot truncates it mid-path.
+- **A shadow-library mirror behind DDoS-Guard is a browser choice, not a dead end.** Every official Anna's domain (`.gl/.pk/.gd`) fronts the same shield, and its text/checkbox CAPTCHA issues a fresh Request ID after each pass, so plain CDP automation loops forever on a page that looks broken. `ego-browser` often clears it on the first navigation; then drive the countdown page and pull the partner URL out of `document.body.innerText` when the accessibility snapshot truncates it mid-path. If the interstitial is still there after one navigation, stop — a page whose Request ID keeps changing means you are looping; finish the answer from the mirror's search index and hand that one check to the user rather than spending turns on it.
+- **An EdgeOne `567 请求已被拦截` page is a refusal, not a challenge.** Tencent EdgeOne blocks at the network+UA layer and prints a 请求 ID, so unlike DDoS-Guard there is nothing for a browser to solve — `ego-browser` lands on the identical block page. Read the gate as a hard no after the first `curl`; a second probe in a real browser only spends turns.
 - **A shadow-library domain answering `200` proves nothing.** Dead/ghost mirrors stay resolvable and serve a JS redirect stub — real `200`, `<title>Redirecting...</title>`, a `POST` form plus obfuscated redirect script, zero results markup. Grep the body for what a working results page must contain (the `/md5/<hash>` links, the results table) before reading "no hits" as "the book is not indexed". The same care in the other direction: an interstitial or bot-wall page means the site refused you, which is not evidence the file is absent.
 - **A 读秀 scan answers `Content-Type: application/octet-stream` and `file` often prints no page count.** Neither is a defect and neither is a reason to re-download: get the count from the PDF library, and let the `Pdg2Pic`/`FreePic2Pdf` producer string tell you what you actually got.
 
@@ -154,7 +162,9 @@ Shape of the job, in order:
 - `url-to-markdown` — turning a fetched chapter/PDF into readable text for the user
 - `references/ebook-translation-pipeline.md` — building a Chinese EPUB from a verified English original
 - `scripts/translate_epub.py` — resumable per-page EPUB translation worker
-- `scripts/ocr_pages.swift` — render + OCR a page range of any PDF, or one image (Chinese-capable, no installs) to verify CIP/TOC content and find a table's page span
+- `scripts/ocr_pages.swift` — render + OCR a page range of any PDF, or one image (Chinese-capable, no installs) to verify CIP/TOC content and find a table's page span. macOS-only (PDFKit + Vision); elsewhere render with `pdftoppm` and OCR separately
+- `scripts/pdf_ocr_pages.swift` — same Vision OCR, also writes each rendered page to `ocr_pages/pNNN.png` so digits can be read off the image
+- `ego-browser` — clears the Anna's DDoS-Guard shield and drives the CN pan-search SPAs; a hard dependency of steps 5–7, so name it explicitly whenever this skill is handed to a colleague
 - `references/scanned-epub-rebuild.md` — image-only EPUB → PDF, locating one 表/章, excerpt delivery
 - `references/full-text-book-sources.md` — source directory + the new-release branch (why a recent book has no free full text, and the legit answer to give instead)
 - `references/chinese-book-publication-status.md` — is this volume/edition actually printed? Publisher catalog xls, award-disclosure and 丛书-count witnesses, and the stale-boilerplate traps

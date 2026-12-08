@@ -21,6 +21,9 @@ ladder, cheapest first.
 ## The ladder
 
 ```
+0. Search-result body — web_search the exact document title; many help-center
+                        and docs pages return their FULL markdown inside the
+                        result's `description` (the cheapest route of all)
 1. Wayback Machine  — archive.org "available" API  (snapshot + timestamp)
 2. archive.today    — domain rotation: archive.ph → .md → .li → .is
 3. Jina Reader      — only if JINA_API_KEY is set  (live server-side render)
@@ -36,6 +39,20 @@ python3 scripts/recover_page.py "https://example.com/blocked-article" --json
 
 The script tries each route in order, validates every body (see "Fake
 successes" below), and prints the first genuine hit with its provenance.
+
+**Read the refusal before climbing the ladder.** `web_extract` answering
+`Blocked: URL targets a private or internal network address` is not the site
+refusing you — the host resolved to a private/fake-ip address locally (proxy
+or split-DNS configured for that domain). Retrying the same URL cannot fix it:
+skip to route 0 (a `web_search` for the page's exact title usually returns the
+whole article body in the snippet) or open it in the real browser, where the
+proxy path is the same one the user's session uses. Vendor help centers and
+pricing/docs pages are the most common case, and their snippets carry the fee
+tables and rules verbatim.
+
+When a long result gets truncated in your context, the full tool output is on
+disk — read that file with python and print only the field you need, instead of
+re-running the search.
 
 ## Provenance discipline (non-negotiable)
 

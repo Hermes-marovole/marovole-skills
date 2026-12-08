@@ -32,7 +32,9 @@ Search `site:github.com/<org>/<repo> "<chinese title>"`, or the rendered index d
 
 Technical books often ship appendices online-only, and Chinese editions cut them. Look for a GitBook + GitHub pair translating the online appendices (search `<english title> appendix 中文`). Cite both the reading link and the repo. Useful because the printed Chinese edition is legitimately incomplete.
 
-## Library Genesis (`libgen.bz`) — fastest route to a Chinese 读秀 scan
+## Library Genesis (`libgen.li`) — fastest route to a Chinese 读秀 scan
+
+`libgen.bz` died — parked nginx holding page since 2026-11, and `.is/.rs/.la/.vg` stopped resolving. `libgen.li` is the live family mirror (search endpoint verified via positive control on an older title); its ads/get download hop is untested, so on any CDN 500 take the row MD5 to Anna's as always.
 
 Four requests, no countdown, no account, no mirror roulette. It indexes the same 读秀 corpus as Anna's Archive and reports the **same MD5**, so a hash taken here is a cross-check against that page and vice versa.
 
@@ -97,11 +99,73 @@ Rules that decide whether the download takes 20 seconds or 2 hours:
 
 The corpora above are uploads by readers, so the newest titles are often missing — but "recent" is not "absent": trade nonfiction reaches them within months, so check whether a row exists and how recently it was uploaded before declaring the book unavailable. What is common in that window is a **dead row**: the record is there with the right MD5 and the file host no longer has the bytes (libgen 500s), while Anna's own source still serves. Route the purchase answer only after the file actually failed.
 
+**Prove absence in two requests, not two browser sessions.** For a title with an ISBN, these two curls settle the shadow-library branch in one batch:
+
+```bash
+curl -s -x "$HTTP_PROXY" -A "Mozilla/5.0" "https://libgen.bz/index.php?req=<isbn>" | grep -c 'edition.php'
+curl -s -x "$HTTP_PROXY" "https://archive.org/advancedsearch.php?q=<isbn>&fl[]=identifier&fl[]=title&fl[]=year&output=json"
+```
+
+- libgen answering with an empty table (`0` rows of `edition.php`, only the `<title>Library Genesis</title>` shell) is a real negative for the ISBN; the same `index.php?req=` works on the `.li` family too.
+- IA `"numFound": 0` is definitive — no upload, no need to open a single `archive.org` page. Page through the returned `docs` (identifier/title/year) before dismissing a non-zero count; the query is an OR over all text fields and returns unrelated items for loose Chinese terms.
+- A non-empty libgen hit is still only a row: follow the step-3 chain to a file before reporting availability.
+- When the free corpora are empty, that is exactly when the CN retail answer is the deliverable — see the next section.
+
+**An ISBN zero is not a title zero.** Two more searches on Anna's settle it, and both read pages you already have:
+
+- `https://<mirror>/search?q=<作者>&sort=newest` — uploads sort newest-first, so a title that was never uploaded leaves only older years at the top of the list. Twenty rows of years answer "did anyone upload this" without a single title search.
+- A `No files found` page still ships **50 partial matches** rendered into a hidden DOM block, so the fuzzy neighbourhood costs no extra request. The toggle is a `<button>` inside `div.js-partial-matches-remove`, not an `<a>` — anchor scraping finds nothing. Unhide and read it:
+
+```js
+document.querySelectorAll('.js-partial-matches-remove').forEach(e => e.classList.add('hidden'));
+document.querySelector('.js-partial-matches-show').innerText
+```
+
+  Same-subtitle neighbours with no sign of the author or year is the confirmation you want: the corpus knows the topic, not the book.
+
+## CN 网盘搜索引擎 directory (probed 2026-11-25)
+
+For a new CN trade title the shadow corpora don't carry yet, the pan-share engines are the next branch. They index public 百度/夸克/阿里/天翼/迅雷/115/123/UC share links scraped from forums and channel posts. Hit rate on brand-new bestsellers: zero in the probe case (曾鸣《智能》2026-07 → 0 hits on every engine below, 4.5 months after release; retail EPUB still un-leaked).
+
+Working, no login (each probed with the exact title):
+
+- 海搜 `haisou.cc` — SPA; search submits from the home box to `/?q=<kw>`.
+- 大力盘 `www.dalipan.xyz` — SPA hash route `#/main/search?keyword=<kw>` (`dalipan.com` serves the same app; backup domains printed in its header).
+- UP云搜 `www.upyunso.com` — SPA; the form opens results in a NEW TAB at `/search?keyword=<kw>` — after submit, list `task.pages()` and read the new Page.
+- 盘搜搜 `pansoso.net.cn` → redirects to `wangpansousuo.com/s/<kw>` — answers a literal "共 0 条结果" negative.
+- 盘叔叔 `www.panshushu.com` — SPA; Enter does not submit, click the 搜索 button.
+- 学霸盘 `www.xuebapan.com` — static `/s/<kw>-N.html` pages, curl-able.
+- 沉金书屋 `www.chenjin5.com` — server-rendered, curl-able: `/search?title=<kw>`; 小力盘 `xiaolipan.com` is this house's search front.
+- 竹云盘搜 `zhuyunso.top` — serves the homepage shell for unknown keywords; weakly indexed.
+
+Gated (probe once with a browser, then stop): 猫狸盘搜 `alipansou.com` 403; 盘友圈 `panyq.com` captcha form; 秒搜 `miaosou.fun` 公众号验证码; 大圣盘 `dashengpan.com` 需扫码登录.
+
+Dead (2026-11): 小白盘 `xiaobaipan.com` 404 shell; 夸克资源社 `kuakezy.cc`; E书盘 `ebookpan.com`; 鸠摩搜书 `jiumodi.com`; 云盘精灵 `yunpanjingling.com` redirect stub.
+
+Driving tips: React-controlled inputs need the native value setter + `input` event (plain `el.value = …` is ignored); `keyboard.type()` takes no label option. Baidu organic search runs captcha-free through a real browser (US exit OK), and 贴吧 post pages are readable without login — but `baidu.com/link?url=` wrappers 302 to error.html under bare curl, so resolve them in-page. More clone-family engines with curl-able grammars: lzpanx `/search?q=`, sowp.cc `/search?q=`, panku8 `/s?q=`, 伏羲盘 `/search?q=`, 大盘搜 `/search?searchMode=`, 搜BaiDu盘 `/Home/GetSearch?wd=`, 大力盘 `dalipan.xyz` `#/main/search?keyword=`, chenjin5 `/search?title=`, xuebapan `/s/<kw>-N.html`. jiumodiary.com is upgrade-limbo (search form dead). 优聚搜 v4 gates results behind paywall+WeChat, but its related-search suggestions leak what users actually seek — a cheap existence signal.
+
+**The 公众号 auto-reply layer is where newest CN titles actually live.** A brand-new bestseller typically shows up first in Baidu-tieba spam posts (【pdf电子书呀吧】 style) that advertise per-book PDF/epub/mobi/azw3 网盘 downloads — the link itself only arrives by following the named WeChat 公众号 and replying with the book name (case: 曾鸣《智能》2026-07 confirmed circulating 2026-08-27, gate = 公众号【喇叭书单】). Headless tools cannot drive a personal WeChat; the correct deliverables are the public tieba post URL (proof of existence, readable without login) plus the 公众号 name + reply keyword for the user's 30-second fetch. Same round also verified: Telegram channels (`t.me/s/<channel>?q=<书名>`, curl-able but per-channel) and 参考咨询联盟 at `ucdrs.cn` — alive, free registration, home form GETs `dlib.gdlink.net.cn/login/duxiuquery.action` (params sw / Field=1|2 / channel / gid=22) which is itself login-gated; and the retail fallback check `itunes.apple.com/search?country=cn&media=ebook` resolves Apple Books CN availability in one curl (0 = absent). Author serialization sites (曾鸣: smartai.hupan.com) increasingly publish new CN trade books chapter-by-chapter for free — check for one before advising purchase, and monitor it like a leak source.
+
+## Mainland Chinese ebook stores (the answer for a new 中信/financial-press trade title)
+
+New mainland business titles are frequently *not* in any shadow corpus for months, but are live on the domestic ebook stores from release day, and each store page doubles as a metadata source (字数, 页数, 目录, 推荐值, ISBN):
+
+| Store | URL shape | Notes |
+|---|---|---|
+| 微信读书 | search the exact title → `weread.qq.com/web/reader/<bookId>` | Most 中信 titles are 会员卡可读; page prints 推荐值 + 点评数 + 字数 |
+| 当当云阅读 | `e.dangdang.com/products/<id>.html` | 纸书价 + 电子书价, full 目录 |
+| QQ阅读 | `ubook.reader.qq.com/book-detail/<id>` | Splits the book into numbered 第N章 pages; first chapter is readable free and quotable |
+| 得到 | `dedao.cn/ebook/detail?id=…` / `igetget.com/eBook/<encoded title>` | 字数 + 会员/单本价, 试读 |
+
+Search each with the **exact published title string** — these pages are indexed verbatim and one query returns all four plus the bookseller listings. Quote 字数/页数/定价 off the page you opened rather than the blurb.
+
+## Print / bookstore answer
+
 When it genuinely is not there, stop searching them and route to what exists:
 
 - **Official free chapters.** Academic, indie and university-press authors publish sample chapters as PDFs/HTML on the book's own site — often the preface plus several complete chapters. Find it from the tweet/article that named the book, or `<title> official site`. This is frequently the whole legitimate answer to "let me read it", and it is quotable.
 - **Digital editions with the identifier you need.** Kindle (ASIN, e.g. `B0…`) and Kobo (ISBN-13 + Adobe DRM) both publish the epub before any scan circulates. Quote the ASIN/ISBN from a listing you opened, name the DRM state plainly, and offer the Calibre + DeDRM route for a copy the user has bought.
-- **Grey aggregators that mirror the retail epub** (oceanofpdf-style "pdf-epub-<title>-download" pages) are gated by Cloudflare and often serve nothing but sponsored host links. Treat a page that only proves the file *exists* as no evidence of a download (see SKILL.md step 3 end).
+- **Grey aggregators that mirror the retail epub** (oceanofpdf-style "pdf-epub-<title>-download" pages, and the CN equivalents that advertise "支持epub、mobi、pdf、azw3免费下载" — 书源 `shuyuan.org/ebooks/<id>.html`, 易燃物 `yiranwu.com/zh-cn/book/<id>/`) are gated and often serve nothing but sponsored host links. **书源 fronts Tencent EdgeOne**: `HTTP 567` + `请求已被拦截` + 请求 ID, and the real browser gets the identical page, so the first probe is the last — there is no challenge to clear. 易燃物 is not a file source at all: it renders a weread-style listing (推荐值, 在读人数, 书评) with zero download links, and it does open in `ego-browser` while `curl` gets `403 访问校验` — worth reading for 书评 metadata, useless for hunting files. A gated page whose search snippet already gave you ISBN/页数/目录 has done its job; treat a page that only proves the file *exists* as no evidence of a download (see SKILL.md step 3 end).
 - **File-host free tiers on those pages are captcha-gated.** Rapidgator and relatives use Cloudflare Turnstile, not hCaptcha: the form holds a `.cf-turnstile` div with `data-sitekey` and a hidden token input named `cf-chl-widget-<id>_response`, and the site key is only rendered on a fresh visit to `/download/captcha`. Probe the token input's `value` for a few seconds — if it stays empty, the free tier is not something you can drive, and the honest move is to stop and give the purchase answer rather than burning turns on screenshot-guessing which captcha it is. Clicknupload-class links on the same pages are usually already dead.
 
 ## Print / bookstore answer
@@ -110,6 +174,13 @@ Always resolve, since a download may not exist legally or at all:
 
 - Chinese edition: publisher + translator + ISBN from a bookseller listing.
 - English edition: the domestic 影印版 (photocopy reprint) publisher + ISBN, or the original publisher + ISBN.
+
+Two direct-URL witnesses for mainland metadata, both jumpable from an ISBN alone:
+
+- **馆配可供书目** `cnbip.cn/BaseInfo/BookInfo.aspx?id=<id>` — ISBN / 定价 / 页数 / 开本 / 装帧 / 中图法 / 出版时间 plus per-supplier stock with a dated 更新日期 (a live 库存 line also proves the book physically shipped). Search `site:cnbip.cn <isbn>` to get the `id`.
+- **天瓏** `tenlong.com.tw/products/<ISBN13>` — the fullest 目录 of the Chinese retailers, **with printed page numbers per section**, which is what you need to quote a chapter/page span before any file exists.
+
+Use them for the 核实信息 block of a not-found answer (书名/作者/出版社/出版时间/ISBN/页数/定价/字数) so the negative is anchored to a verified record instead of a search snippet.
 
 Take these from a listing opened this session; never reconstruct an ISBN from a similar book's number.
 
